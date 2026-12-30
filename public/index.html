@@ -351,20 +351,24 @@
         .slip-tools { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
         .slip-tools button { background: #3b3b4f; color: #fff; border: 1px solid #4e4e62; border-radius: 6px; padding: 6px 10px; cursor: pointer; font-weight: bold; }
         #slipSheet { display: none; }
+        #slipSheet.measuring { display: block; position: absolute; left: -9999px; top: 0; visibility: hidden; }
+        /* 一頁三欄；紙條一張接一張往下排，由 packSlips() 依高度分配 */
+        .slip-page { display: grid; grid-template-columns: repeat(3, 1fr); width: 194mm; break-after: page; }
+        .slip-page:last-child { break-after: auto; }
+        .slip-col { min-width: 0; border-right: 1px dashed #888; }
+        .slip-col:last-child { border-right: none; }
+        .slip { box-sizing: border-box; padding: 3mm; border-bottom: 1px dashed #888; break-inside: avoid; font-size: 11pt; line-height: 1.4; color: #000; }
+        .slip-head { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1.5px solid #000; margin-bottom: 1.5mm; font-size: 10pt; }
+        .slip-head b { font-size: 15pt; }
+        .slip-sec { font-weight: bold; margin-top: 1mm; }
+        .slip-item { padding-left: 5mm; text-indent: -4mm; overflow-wrap: anywhere; }
+        .slip-older { display: inline-block; white-space: nowrap; text-indent: 0; }
+        .slip-sign { padding-top: 5mm; font-size: 10pt; display: flex; white-space: nowrap; }
+        .slip-sign i { flex: 1; border-bottom: 1px solid #000; }
         @media print {
             body.print-slips > *:not(#slipSheet) { display: none !important; }
             html:has(body.print-slips), body.print-slips { background: #fff !important; margin: 0 !important; padding: 0 !important; min-height: 0 !important; }
             body.print-slips #slipSheet { display: block; color: #000; }
-            .slip-row { display: grid; grid-template-columns: repeat(3, 1fr); break-inside: avoid; border-bottom: 1px dashed #888; }
-            .slip { padding: 3mm; border-right: 1px dashed #888; display: flex; flex-direction: column; font-size: 11pt; line-height: 1.4; min-width: 0; }
-            .slip:nth-child(3n) { border-right: none; }
-            .slip-head { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1.5px solid #000; margin-bottom: 1.5mm; font-size: 10pt; }
-            .slip-head b { font-size: 15pt; }
-            .slip-sec { font-weight: bold; margin-top: 1mm; }
-            .slip-item { padding-left: 5mm; text-indent: -4mm; overflow-wrap: anywhere; }
-            .slip-older { display: inline-block; white-space: nowrap; text-indent: 0; }
-            .slip-sign { margin-top: auto; padding-top: 5mm; font-size: 10pt; display: flex; white-space: nowrap; }
-            .slip-sign i { flex: 1; border-bottom: 1px solid #000; }
         }
         @page { size: A4 portrait; margin: 8mm; }
 
@@ -1821,7 +1825,7 @@
             }
             const btn = document.getElementById('slipPrintBtn');
             btn.disabled = !slipPick.size;
-            btn.textContent = '🖨️ 列印 ' + slipPick.size + ' 張';
+            btn.textContent = slipPick.size ? '🖨️ 列印 ' + slipPick.size + ' 位（A4 共 ' + layoutSlips() + ' 張）' : '🖨️ 列印';
         }
         function buildSlip(seat, today) {
             const slip = el('div', 'slip');
@@ -1847,18 +1851,51 @@
             slip.appendChild(sign);
             return slip;
         }
-        function printSlips() {
+        // 省紙：把紙條依高度分進各欄，一張 A4 盡量排進最多位同學。
+        // 先照座號順序排；如果「高的先排、矮的補空位」能少用一張紙，才改用那個排法
+        function packSlips(list, room) {
+            const inOrder = [[]]; let used = 0;
+            for (const x of list) {
+                if (used && used + x.h > room) { inOrder.push([]); used = 0; }
+                inOrder[inOrder.length - 1].push(x); used += x.h;
+            }
+            const best = [];
+            for (const x of [...list].sort((a, b) => b.h - a.h)) {
+                let c = best.find(c => c.h + x.h <= room);
+                if (!c) best.push(c = { h: 0, items: [] });
+                c.items.push(x); c.h += x.h;
+            }
+            const pages = cols => Math.ceil(cols.length / 3);
+            if (pages(best.map(c => c.items)) >= pages(inOrder)) return inOrder;
+            return best.map(c => c.items.sort((a, b) => a.seat - b.seat)).sort((a, b) => a[0].seat - b[0].seat);
+        }
+        /** 排好所有紙條，回傳要用幾張 A4 */
+        function layoutSlips() {
             const seats = [...slipPick].filter(s => owedItems(s).length).sort((a, b) => a - b);
-            if (!seats.length) return;
             const today = new Intl.DateTimeFormat('zh-TW', { month: 'numeric', day: 'numeric', weekday: 'short' }).format(new Date());
             const sheet = document.getElementById('slipSheet');
+            const newPage = () => {
+                const page = el('div', 'slip-page');
+                page.append(el('div', 'slip-col'), el('div', 'slip-col'), el('div', 'slip-col'));
+                return page;
+            };
+            // 在畫面外用真正的欄寬量每張紙條的高度
+            sheet.replaceChildren(newPage());
+            sheet.classList.add('measuring');
+            const list = seats.map(seat => ({ seat, node: buildSlip(seat, today) }));
+            sheet.querySelector('.slip-col').append(...list.map(x => x.node));
+            for (const x of list) x.h = x.node.getBoundingClientRect().height;
+            sheet.classList.remove('measuring');
+            const cols = packSlips(list, 276 * 96 / 25.4);   // A4 高 297 減上下邊界 16，再留 5mm 給印表機誤差
             sheet.replaceChildren();
-            // 三張一排，整排不跨頁
-            for (let i = 0; i < seats.length; i += 3) {
-                const row = el('div', 'slip-row');
-                for (const s of seats.slice(i, i + 3)) row.appendChild(buildSlip(s, today));
-                sheet.appendChild(row);
-            }
+            cols.forEach((col, i) => {
+                if (i % 3 === 0) sheet.appendChild(newPage());
+                sheet.lastChild.children[i % 3].append(...col.map(x => x.node));
+            });
+            return sheet.children.length;
+        }
+        function printSlips() {
+            if (!layoutSlips()) return;
             document.body.classList.add('print-slips');
             window.print();
         }
