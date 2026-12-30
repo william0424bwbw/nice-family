@@ -124,7 +124,7 @@ async function runTests() {
     const c = await cardByName('國習');
     eq((await call('PUT', `/api/cards/${c.id}/seats/26`, { status: 1 })).status, 400);
     eq((await call('PUT', `/api/cards/${c.id}/seats/0`, { status: 1 })).status, 400);
-    eq((await call('PUT', `/api/cards/${c.id}/seats/1`, { status: 4 })).status, 400);
+    eq((await call('PUT', `/api/cards/${c.id}/seats/1`, { status: 5 })).status, 400);
     eq((await call('PUT', '/api/cards/99999/seats/1', { status: 1 })).status, 404);
   });
 
@@ -246,6 +246,41 @@ async function runTests() {
     eq((await call('POST', `/api/cards/${c.id}/restore`)).status, 200);
   });
 
+  await test('待訂正：和未交分開；再開同名作業時舊卡留著，只剩待訂正的人', async () => {
+    const put = (id, s, status) => call('PUT', `/api/cards/${id}/seats/${s}`, { status });
+    const a = (await call('POST', '/api/cards', { kind: 'daily', baseName: '訂正測' })).data;
+    eq((await put(a.id, 1, 4)).status, 200);
+    eq((await put(a.id, 2, 1)).status, 200);
+    const b = (await call('POST', '/api/cards', { kind: 'daily', baseName: '訂正測' })).data;
+    eq(b.merged, 1, '只有未交的人併過去');
+    const list = (await board()).daily.filter(c => c.baseName === '訂正測');
+    const oldC = list.find(c => c.id === a.id);
+    const newC = list.find(c => c.id === b.id);
+    eq([oldC.statuses.slice(0, 3), oldC.locked], [[4, 0, 0], true]);
+    eq([newC.statuses.slice(0, 3), newC.carried], [[0, 2, 0], { 2: 1 }]);
+    // 還沒交 → 交了要訂正：欠的份數一起銷掉
+    eq((await put(b.id, 2, 4)).status, 200);
+    const n2 = (await board()).daily.find(c => c.id === b.id);
+    eq([n2.statuses[1], n2.carried], [4, undefined]);
+    // 訂正好了：最後一位銷掉，卡片收起來
+    eq((await put(a.id, 1, 0)).data.removed, true);
+    eq((await put(b.id, 2, 0)).data.removed, true);
+  });
+
+  await test('修改標題：加說明時種類不變，改錯字時種類跟著換，不能重複', async () => {
+    const patch = (id, name, token) => call('PATCH', `/api/cards/${id}`, { name }, token);
+    const a = (await call('POST', '/api/cards', { kind: 'daily', baseName: '生自' })).data;
+    const date = a.name.split(' ')[1];
+    eq((await patch(a.id, '生自第5回 ' + date)).data.baseName, '生自');
+    eq((await patch(a.id, '生字 ' + date)).data, { ok: true, name: '生字 ' + date, baseName: '生字' });
+    eq((await board()).daily.find(c => c.id === a.id).name, '生字 ' + date);
+    const b = (await call('POST', '/api/cards', { kind: 'daily', baseName: '造句' })).data;
+    eq((await patch(b.id, '生字 ' + date)).status, 409);
+    eq((await patch(b.id, '  ')).status, 400);
+    eq((await patch(b.id, 'x', null)).status, 401);
+    for (const id of [a.id, b.id]) eq((await call('DELETE', `/api/cards/${id}`)).status, 200);
+  });
+
   await runHelperTests();
 
   await test('網頁可以開啟', async () => {
@@ -288,6 +323,15 @@ async function runHelperTests() {
     eq((await seat(c.id, 7, 0, fox)).status, 403);
     eq((await seat(c.id, 7, 3, zhen)).status, 200, '另一位秘書可以再往上');
     eq((await cardByName('圈詞')).statuses[6], 3);
+  });
+
+  await test('秘書可以登記待訂正並取消；不能把未交改成待訂正，也不能改標題', async () => {
+    const c = await cardByName('圈詞');
+    eq((await seat(c.id, 12, 4, fox)).status, 200);
+    eq((await seat(c.id, 12, 1, fox)).status, 403);
+    eq((await undo(c.id, 12, fox)).data.status, 0);
+    eq((await seat(c.id, 7, 4, fox)).status, 403, '07 號還沒交');
+    eq((await call('PATCH', `/api/cards/${c.id}`, { name: 'x' }, fox)).status, 403);
   });
 
   await test('秘書只能取消自己的登記，一次還原到她開始點之前', async () => {

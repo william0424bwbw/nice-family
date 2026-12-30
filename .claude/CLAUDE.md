@@ -12,7 +12,10 @@
 - `public/index.html`：前端（單一檔案、原生 JS，不需要建置）
 - `src/worker/index.ts`：API；`GET /api/board` 公開，其餘寫入要 `Authorization: Bearer <ADMIN_TOKEN>`
 - D1：`cards`（daily／exam，軟刪除 `deleted_at`）、`card_status`（每位學生一格，沒有資料 = 0 已完成）、`albums`、`audit_log`、`settings`（`student_count`）
-- 狀態：0 已完成、1 未交、2 再催、3 嚴重；點一下 +1，長按歸零。再開同名日常作業時，上一張未交的人自動升級
+- 狀態：0 已完成、1 未交、2 再催、3 嚴重；點一下 +1，長按歸零。再開同名日常作業時，上一張未交的人自動升級併進新卡
+- 狀態 4 = 待訂正（交了但要訂正，不算缺交）：按卡片的「訂正」再點座號。小秘書只能把已完成改成待訂正；再開同名作業時，有人待訂正的舊卡留在看板上，只剩待訂正的人
+- 修改標題（老師）：`PATCH /api/cards/:id` 帶 `name`；新標題以原本種類開頭時 `base_name` 不變，否則跟著換
+- 聯絡簿紙條：前端 `printSlips()`，每人一張、三張一排，改版面後要印成 PDF 看頁數
 - 根目錄 `index.html` 是 GitHub Pages 的跳轉頁（舊網址 → 新網址）；舊版程式碼在 `legacy/index.html` 只當參考
 
 ## 常用指令

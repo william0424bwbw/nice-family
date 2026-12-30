@@ -30,6 +30,7 @@ const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
 const TRASH_DAYS = 120;
 const UNDO_MS = 5 * MINUTE;            // 小秘書可以取消自己幾分鐘內的登記
+const FIX = 4;                         // 狀態：0 已完成、1 未交、2 再催、3 嚴重、4 待訂正（交了但要訂正，不算缺交）
 const TEACHER: Actor = { role: 'teacher', name: '老師', short: '師' };
 // 密碼錯誤限制：同一個 IP 10 分鐘內錯 10 次，或全部加起來錯 100 次，就先擋下所有登入（連正確密碼也擋）
 const FAIL_WINDOW = 10 * MINUTE;
@@ -303,11 +304,12 @@ const n = await studentCount(db);
   }
 
   // 日常作業：舊卡沒交的人併進新卡（1 → 2，2/3 → 3），併進來幾份記在 carried，舊卡收起來
+  // 舊卡還有人待訂正時不收：留在看板上，只剩待訂正的人
   let merged = 0;
   if (kind === 'daily' && siblings.length) {
     const ids = siblings.map(c => c.id);
     const old = await db.prepare(`SELECT seat, status, carried FROM card_status
-        WHERE card_id IN (${ids.map(() => '?').join(',')}) AND status > 0`).bind(...ids)
+        WHERE card_id IN (${ids.map(() => '?').join(',')}) AND status > 0 AND status <> ${FIX}`).bind(...ids)
       .all<{ seat: number; status: number; carried: number }>();
     for (const r of old.results) {
       if (r.seat > n) continue;
@@ -342,8 +344,15 @@ const n = await studentCount(db);
   });
   if (kind === 'daily') {
     for (const c of siblings) {
-      stmts.push(db.prepare(`UPDATE cards SET deleted_at = ?, deleted_reason = 'escalated', updated_at = ?
-                             WHERE id = ? AND deleted_at IS NULL`).bind(now, now, c.id));
+      stmts.push(
+        db.prepare(`UPDATE cards SET deleted_at = ?, deleted_reason = 'escalated', updated_at = ?
+                    WHERE id = ? AND deleted_at IS NULL
+                      AND NOT EXISTS (SELECT 1 FROM card_status WHERE card_id = ? AND status = ${FIX})`).bind(now, now, c.id, c.id),
+        // 留下來的舊卡：沒交的人已經併進新卡，這裡拿掉，才不會算兩次
+        db.prepare(`DELETE FROM card_status WHERE card_id = ? AND status <> ${FIX}
+                      AND EXISTS (SELECT 1 FROM cards WHERE id = ? AND deleted_at IS NULL)`).bind(c.id, c.id),
+        db.prepare('UPDATE cards SET locked = 1, updated_at = ? WHERE id = ? AND deleted_at IS NULL').bind(now, c.id),
+      );
     }
   }
   const previous = kind === 'daily' ? siblings.map(c => c.id) : [];
@@ -370,12 +379,17 @@ async function seatContext(db: D1Database, cardId: number, seat: number) {
 }
 
 async function setSeat(db: D1Database, actor: Actor, cardId: number, seat: number, body: Record<string, unknown>, now: number) {
-  const status = int(body.status, '狀態', 0, 3);
+  const status = int(body.status, '狀態', 0, FIX);
   const cur = await seatContext(db, cardId, seat);
   const curStatus = cur?.status ?? 0;
   if (status === curStatus) return { ok: true, status, removed: false };
   if (actor.role === 'helper' && status < curStatus) {
     throw new HttpError(403, '只有老師可以銷帳；自己 5 分鐘內登記的可以長按取消');
+  }
+
+  // 未交 → 待訂正等於銷掉缺交，也只有老師可以
+  if (actor.role === 'helper' && status === FIX && curStatus > 0) {
+    throw new HttpError(403, '這位同學還沒交，只有老師可以改成待訂正');
   }
 
   // 同一個人 5 分鐘內連續點：保留他開始點之前的狀態，取消時一次還原
@@ -388,9 +402,10 @@ async function setSeat(db: D1Database, actor: Actor, cardId: number, seat: numbe
     r = await db.prepare('DELETE FROM card_status WHERE card_id = ? AND seat = ? AND status = ?')
       .bind(cardId, seat, curStatus).run();
   } else if (cur) {
-    r = await db.prepare(`UPDATE card_status SET status = ?, updated_at = ?, updated_by = ?, prev_status = ?
+    r = await db.prepare(`UPDATE card_status SET status = ?, updated_at = ?, updated_by = ?, prev_status = ?,
+                                 carried = CASE WHEN ? = ${FIX} THEN 0 ELSE carried END
                           WHERE card_id = ? AND seat = ? AND status = ?`)
-      .bind(status, now, actor.name, prev, cardId, seat, curStatus).run();
+      .bind(status, now, actor.name, prev, status, cardId, seat, curStatus).run();
   } else {
     r = await db.prepare(`INSERT INTO card_status (card_id, seat, status, updated_at, updated_by, prev_status)
                           VALUES (?, ?, ?, ?, ?, 0) ON CONFLICT (card_id, seat) DO NOTHING`)
@@ -444,14 +459,34 @@ async function updateCard(db: D1Database, actor: Actor, cardId: number, body: Re
     sets.push('priority = ?');
     binds.push(int(body.priority, '優先順序', 1, 5));
   }
+  let renamed: { from: string; to: string; baseName: string } | undefined;
+  if (body.name !== undefined) {
+    const name = text(body.name, '標題', 50);
+    const card = await db.prepare('SELECT kind, name, base_name FROM cards WHERE id = ? AND deleted_at IS NULL').bind(cardId)
+      .first<{ kind: Kind; name: string; base_name: string }>();
+    if (!card) throw new HttpError(404, '找不到這張卡片，請重新整理');
+    const dup = await db.prepare('SELECT id FROM cards WHERE kind = ? AND name = ? AND id <> ? AND deleted_at IS NULL')
+      .bind(card.kind, name, cardId).first();
+    if (dup) throw new HttpError(409, `已經有「${name}」了`);
+    // 作業種類（再開同名作業時合併用）：只是在後面加說明就不變（國習 → 國習第5回）；
+    // 整個改掉（例如改錯字）才跟著換，換的時候去掉後面的日期和 ②③
+    let baseName = name;
+    if (card.kind === 'daily') {
+      baseName = name.startsWith(card.base_name) ? card.base_name
+        : name.replace(/\s*\d{1,2}\/\d{1,2}(\s*[②-⑳])?$/u, '') || name;
+    }
+    sets.push('name = ?', 'base_name = ?');
+    binds.push(name, baseName);
+    renamed = { from: card.name, to: name, baseName };
+  }
   if (!sets.length) throw new HttpError(400, '沒有要修改的內容');
   const [r] = await db.batch([
     db.prepare(`UPDATE cards SET ${sets.join(', ')}, updated_at = ? WHERE id = ? AND deleted_at IS NULL`)
       .bind(...binds, now, cardId),
-    audit(db, now, actor, 'card.update', { cardId, locked: body.locked, priority: body.priority }),
+    audit(db, now, actor, 'card.update', { cardId, locked: body.locked, priority: body.priority, renamed }),
   ]);
   if (!r.meta.changes) throw new HttpError(404, '找不到這張卡片，請重新整理');
-  return { ok: true };
+  return renamed ? { ok: true, name: renamed.to, baseName: renamed.baseName } : { ok: true };
 }
 
 // 拖曳排列：把一欄的卡片依照 ids 的順序重新編號，同時設定這一欄的分類

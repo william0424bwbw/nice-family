@@ -14,6 +14,7 @@
             --level-1: #f4a261;
             --level-2: #e63946;
             --level-3: #7209b7;
+            --level-fix: #2f7bff;
 
             --subject-chinese: #4cc9f0;
             --subject-math: #2a9d8f;
@@ -102,6 +103,14 @@
 
         .student-node.status-1 { background-color: var(--level-1); color: #1e1e24; }
         .student-node.status-2 { background-color: var(--level-2); font-size: 0.95rem; box-shadow: 0 0 6px rgba(230, 57, 70, 0.4); }
+        /* 待訂正：交了但要訂正，藍色＋「訂正」標籤（不只靠顏色分辨） */
+        .student-node.status-4 { background-color: var(--level-fix); }
+        .fix-badge { position: absolute; bottom: 1px; left: 50%; transform: translateX(-50%); font-size: 0.55rem; line-height: 1; background: #fff; color: #1b4fb8; border-radius: 4px; padding: 1px 3px; pointer-events: none; font-weight: bold; white-space: nowrap; }
+        .btn-fix { background: #3e3e50; color: #cfe0ff; border: 1px solid var(--level-fix); padding: 1px 5px; border-radius: 4px; font-size: 0.7rem; font-weight: bold; cursor: pointer; white-space: nowrap; }
+        .btn-fix.on { background: var(--level-fix); color: #fff; }
+        .homework-card.fixing { outline: 3px solid var(--level-fix); outline-offset: 2px; }
+        .fix-hint { font-size: 0.75rem; font-weight: bold; color: #fff; background: var(--level-fix); border-radius: 6px; padding: 4px 6px; margin-bottom: 6px; }
+        .btn-rename { background: none; border: none; cursor: pointer; font-size: 0.8rem; padding: 0 3px; }
         .student-node.status-3 {
             background-color: var(--level-3);
             font-size: 0.95rem;
@@ -208,6 +217,7 @@
         html[data-scene="snow"] .student-node.status-1 { --sc: var(--level-1); }
         html[data-scene="snow"] .student-node.status-2 { --sc: var(--level-2); }
         html[data-scene="snow"] .student-node.status-3 { --sc: var(--level-3); }
+        html[data-scene="snow"] .student-node.status-4 { --sc: var(--level-fix); }
         html[data-scene="snow"] .student-node, html[data-scene="snow"] .student-node.status-3 { aspect-ratio: 0.8; border-radius: 0 !important; background-color: transparent; box-shadow: none; padding: 36% 0 0; line-height: 1;
             background-image: radial-gradient(circle at 42% 21%, #1b1b22 0 2.6%, transparent 3.4%), radial-gradient(circle at 58% 21%, #1b1b22 0 2.6%, transparent 3.4%),
                 radial-gradient(ellipse 10% 3.2% at 57% 29%, #ff8c1a 0 90%, transparent 100%),
@@ -327,13 +337,36 @@
         .counter-title { font-size: 1.05rem; font-weight: bold; color: #fccc52; margin: 4px 0 8px 0; }
         .counter-item { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px dashed #3e3e50; }
         .counter-dot { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; }
-        .counter-dot.s1 { background: var(--level-1); } .counter-dot.s2 { background: var(--level-2); } .counter-dot.s3 { background: var(--level-3); }
+        .counter-dot.s1 { background: var(--level-1); } .counter-dot.s2 { background: var(--level-2); } .counter-dot.s3 { background: var(--level-3); } .counter-dot.s4 { background: var(--level-fix); }
         .counter-name { flex-grow: 1; min-width: 0; word-break: break-all; }
         .counter-name .trash-meta { display: block; }
         .btn-done { background: #2a9d8f; color: white; border: none; border-radius: 8px; padding: 8px 14px; min-height: 40px; font-weight: bold; cursor: pointer; flex-shrink: 0; font-size: 0.95rem; }
+        .btn-tofix { background: var(--level-fix); color: #fff; border: none; border-radius: 8px; padding: 8px 10px; min-height: 40px; font-weight: bold; cursor: pointer; flex-shrink: 0; }
         .btn-done:disabled { opacity: 0.5; cursor: wait; }
         .counter-all { width: 100%; margin-top: 12px; }
         .counter-clean { text-align: center; color: #2a9d8f; font-weight: bold; font-size: 1.1rem; padding: 16px 0; }
+
+        /* 聯絡簿小紙條 */
+        .btn-slips { background: #4cc9f0; color: #1e1e24; border: none; padding: 6px 12px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 0.85rem; }
+        .slip-tools { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+        .slip-tools button { background: #3b3b4f; color: #fff; border: 1px solid #4e4e62; border-radius: 6px; padding: 6px 10px; cursor: pointer; font-weight: bold; }
+        #slipSheet { display: none; }
+        @media print {
+            body.print-slips > *:not(#slipSheet) { display: none !important; }
+            html:has(body.print-slips), body.print-slips { background: #fff !important; margin: 0 !important; padding: 0 !important; min-height: 0 !important; }
+            body.print-slips #slipSheet { display: block; color: #000; }
+            .slip-row { display: grid; grid-template-columns: repeat(3, 1fr); break-inside: avoid; border-bottom: 1px dashed #888; }
+            .slip { padding: 3mm; border-right: 1px dashed #888; display: flex; flex-direction: column; font-size: 11pt; line-height: 1.4; min-width: 0; }
+            .slip:nth-child(3n) { border-right: none; }
+            .slip-head { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1.5px solid #000; margin-bottom: 1.5mm; font-size: 10pt; }
+            .slip-head b { font-size: 15pt; }
+            .slip-sec { font-weight: bold; margin-top: 1mm; }
+            .slip-item { padding-left: 5mm; text-indent: -4mm; overflow-wrap: anywhere; }
+            .slip-older { display: inline-block; white-space: nowrap; text-indent: 0; }
+            .slip-sign { margin-top: auto; padding-top: 5mm; font-size: 10pt; display: flex; white-space: nowrap; }
+            .slip-sign i { flex: 1; border-bottom: 1px solid #000; }
+        }
+        @page { size: A4 portrait; margin: 8mm; }
 
         /* 小秘書管理 */
         .acct-row { padding: 10px 0; border-bottom: 1px dashed #3e3e50; }
@@ -392,6 +425,7 @@
             <button class="btn-export-all" onclick="exportDebtReport()">📊 產出並複製總表 (展開閉嘴牆)</button>
             <button class="btn-doom" onclick="playDoom()">☠️ 缺交大魔王</button>
             <button class="btn-counter teacher-only" onclick="openCounter()">🧾 補交櫃台</button>
+            <button class="btn-slips" onclick="openSlips()">🖨️ 印聯絡簿紙條</button>
             <button class="btn-helpers teacher-only owner-only" onclick="openAccounts()">👥 小秘書</button>
             <button class="btn-trash teacher-only" onclick="openTrash()">♻️ 復原</button>
             <button class="btn-clear-all teacher-only" onclick="triggerClear()">🧹 清空日常作業</button>
@@ -416,6 +450,7 @@
             <button class="btn-export-all" onclick="exportDebtReport()">📊 產出並複製總表 (展開閉嘴牆)</button>
             <button class="btn-doom" onclick="playDoom()">☠️ 缺交大魔王</button>
             <button class="btn-counter teacher-only" onclick="openCounter()">🧾 補交櫃台</button>
+            <button class="btn-slips" onclick="openSlips()">🖨️ 印聯絡簿紙條</button>
             <button class="btn-helpers teacher-only owner-only" onclick="openAccounts()">👥 小秘書</button>
             <button class="btn-trash teacher-only" onclick="openTrash()">♻️ 復原</button>
             <button class="btn-clear-all teacher-only" onclick="triggerClear()">🧹 清空學期考試</button>
@@ -501,12 +536,32 @@
     <div class="overlay" id="counterOverlay" onclick="if (event.target === this) closeCounter()">
         <div class="dialog wide">
             <h2>🧾 補交櫃台</h2>
-            <div class="trash-meta" style="margin-bottom:8px">點座號，看這位學生所有還沒交的項目</div>
+            <div class="trash-meta" style="margin-bottom:8px">點座號，看這位學生所有還沒交、待訂正的項目</div>
             <div class="counter-seats" id="counterSeats"></div>
             <div id="counterList"></div>
             <div class="dialog-actions" style="margin-top:12px"><button class="btn-close" onclick="closeCounter()">關閉</button></div>
         </div>
     </div>
+
+    <!-- 列印聯絡簿紙條 -->
+    <div class="overlay" id="slipOverlay" onclick="if (event.target === this) closeSlips()">
+        <div class="dialog wide">
+            <h2>🖨️ 印聯絡簿紙條</h2>
+            <div class="trash-meta" style="margin-bottom:8px">每人一張，列出未交和待訂正的項目，印好沿虛線剪開。全部完成的人不會印；點座號可以取消或加回來。</div>
+            <div class="slip-tools">
+                <button onclick="pickSlips('all')">未交＋待訂正</button>
+                <button onclick="pickSlips('owe')">只選有未交的</button>
+                <button onclick="pickSlips('fix')">只選有待訂正的</button>
+                <button onclick="pickSlips('none')">全部取消</button>
+            </div>
+            <div class="counter-seats" id="slipSeats"></div>
+            <div class="dialog-actions" style="margin-top:12px">
+                <button class="btn-close" style="background:#3b3b4f" onclick="closeSlips()">關閉</button>
+                <button class="btn-add" id="slipPrintBtn" onclick="printSlips()">列印</button>
+            </div>
+        </div>
+    </div>
+    <div id="slipSheet"></div>
 
     <!-- 小秘書管理（老師） -->
     <div class="overlay" id="accountsOverlay" onclick="if (event.target === this) closeAccounts()">
@@ -739,6 +794,7 @@
                     : '👁️ 家長/學生即時查閱看板（每 10 秒自動更新）';
             if (!isTeacher()) { closeCounter(); closeTrash(); }
             if (!isOwner()) closeAccounts();
+            if (!loggedIn()) { closeSlips(); fixCardId = null; }
             updateControlPanelVisibility();
             renderAll();
         }
@@ -831,7 +887,7 @@
                 for (const c of board[kind]) {
                     const old = c.createdAt < today.getTime() || hasNewer(c, kind);
                     for (let s = 1; s <= board.studentCount; s++) {
-                        if (!((c.statuses[s - 1] || 0) > 0)) continue;
+                        if (!isOwed(c.statuses[s - 1] || 0)) continue;
                         const n = (old ? 1 : 0) + olderOwed(c, kind, s);   // 舊卡本身 + 併進來的舊缺交
                         if (n) m.set(s, (m.get(s) || 0) + n);
                     }
@@ -954,6 +1010,11 @@
             return card && card.marks ? card.marks[String(seat)] || null : null;
         }
 
+        // 狀態 4 = 待訂正（交了但要訂正），不算缺交
+        const FIX = 4;
+        const isOwed = s => s > 0 && s !== FIX;
+        let fixCardId = null;   // 正在登記待訂正的卡片（一次只有一張）
+
         let renderQueued = false;
         function renderAll() {
             if (press || drag) { renderQueued = true; return; }
@@ -964,6 +1025,7 @@
             renderPhotoGallery();
             if (document.getElementById('shutUpWall').style.display === 'block') buildShutUpWall();
             if (document.getElementById('counterOverlay').classList.contains('show')) renderCounter();
+            if (document.getElementById('slipOverlay').classList.contains('show')) renderSlipSeats();
             syncBattle();
         }
 
@@ -989,12 +1051,20 @@
         function buildCard(card, kind) {
             const box = el('div', 'homework-card ' + cardClass(card));
             box.dataset.cardId = card.id;
-            if (card.locked || !loggedIn()) box.classList.add('hide-green-mode');
+            const fixing = loggedIn() && fixCardId === card.id;
+            if (fixing) box.classList.add('fixing');
+            else if (card.locked || !loggedIn()) box.classList.add('hide-green-mode');
 
             const header = el('div', 'card-header');
             const title = el('div', 'card-title', (kind === 'exam' ? '📝 ' : '') + card.name);
             if (hasNewer(card, kind)) title.appendChild(el('span', 'old-tag', '⏰ 舊的'));
             title.title = card.name + (card.createdBy ? '（' + card.createdBy + ' 建立）' : '');
+            if (isTeacher()) {
+                const ren = el('button', 'btn-rename', '✏️');
+                ren.title = '修改標題';
+                ren.onclick = () => renameCard(card.id);
+                title.appendChild(ren);
+            }
             header.appendChild(title);
 
             if (loggedIn()) {
@@ -1006,8 +1076,12 @@
                     grip.addEventListener('contextmenu', e => e.preventDefault());
                     actions.appendChild(grip);
                 }
+                const fixBtn = el('button', 'btn-fix' + (fixing ? ' on' : ''), fixing ? '完成' : '訂正');
+                fixBtn.title = fixing ? '回到登記沒交' : '登記待訂正：按了之後，點座號就是待訂正';
+                fixBtn.onclick = () => { fixCardId = fixing ? null : card.id; renderAll(); };
+                actions.appendChild(fixBtn);
                 // 登記完按「確定」：已交的人收起來，只留下沒交的；要再登記就按「展開」
-                const lockBtn = el('button', 'btn-lock' + (card.locked ? ' locked' : ''), card.locked ? '✏️ 展開' : '✅ 確定');
+                const lockBtn = el('button', 'btn-lock' + (card.locked ? ' locked' : ''), card.locked ? '展開' : '✅ 確定');
                 lockBtn.title = card.locked ? '展開全部座號，繼續登記' : '登記完成：只留下沒交的人';
                 lockBtn.onclick = () => toggleLock(card.id);
                 actions.appendChild(lockBtn);
@@ -1021,6 +1095,7 @@
             }
             box.appendChild(header);
 
+            if (fixing) box.appendChild(el('div', 'fix-hint', '點座號 → 待訂正；好了按「完成」'));
             const matrix = el('div', 'student-matrix');
             for (let s = 1; s <= board.studentCount; s++) {
                 const btn = el('button', '', pad(s));
@@ -1030,6 +1105,10 @@
                 if (m && (card.statuses[s - 1] || 0) > 0) {
                     btn.title = m.by + ' ' + fmtTime(m.at) + ' 登記';
                     if (m.by !== '老師' && m.short) btn.appendChild(el('span', 'mark-badge', m.short));
+                }
+                if (card.statuses[s - 1] === FIX) {
+                    btn.appendChild(el('span', 'fix-badge', '訂正'));
+                    btn.title = '待訂正' + (btn.title ? '\n' + btn.title : '');
                 }
                 const owed = olderOwed(card, kind, s);
                 if (owed > 0) {
@@ -1183,12 +1262,41 @@
                 const card = findCard(cardId); if (!card) return;
                 const now = card.statuses[seat - 1] || 0;
                 if (btn.closest('.hide-green-mode') && now === 0) return;
+                if (now === FIX) {
+                    toast(isTeacher() ? pad(seat) + ' 號待訂正（訂正好了請長按銷掉）' : pad(seat) + ' 號待訂正；自己 5 分鐘內登記的可以長按取消', true);
+                    return;
+                }
+                if (fixCardId === cardId) { markFix(cardId, seat); return; }
                 if (now >= 3) {
                     toast(isTeacher() ? '已經是最高等級（交了請長按銷帳）' : '已經是最高等級', true);
                     return;
                 }
                 setSeat(cardId, seat, now + 1);
             });
+        }
+
+        // 改成待訂正。還沒交的人改成待訂正 = 作業交了，只有老師可以
+        function markFix(cardId, seat) {
+            const card = findCard(cardId); if (!card) return;
+            if (isOwed(card.statuses[seat - 1] || 0)) {
+                if (!isTeacher()) { toast(pad(seat) + ' 號還沒交，只有老師可以改成待訂正'); return; }
+                const older = olderOwed(card, null, seat);
+                if (older && !confirm(pad(seat) + ' 號還缺 ' + older + ' 份之前的「' + card.baseName + '」。\n改成待訂正會當作全部都交了，確定嗎？')) return;
+            }
+            return setSeat(cardId, seat, FIX);
+        }
+
+        async function renameCard(cardId) {
+            const card = findCard(cardId); if (!card) return;
+            const input = prompt('修改標題', card.name);
+            if (input === null) return;
+            const name = input.trim();
+            if (!name || name === card.name) return;
+            try {
+                await withPending(() => api('PATCH', '/api/cards/' + cardId, { name }));
+                await loadBoard(false);
+                toast('標題改成「' + name + '」', true);
+            } catch (e) { toast(e.message); }
         }
 
         function onLongPress(btn, cardId, seat) {
@@ -1270,6 +1378,7 @@
         function updateLocalMark(cardId, seat, before, after) {
             const c = findCard(cardId); if (!c) return;
             if (!c.marks) c.marks = {};
+            if ((after === 0 || after === FIX) && c.carried) delete c.carried[String(seat)];
             if (after === 0) delete c.marks[String(seat)];
             else if (after > before) c.marks[String(seat)] = { by: auth.name || '老師', short: auth.short || '', at: Date.now() };
         }
@@ -1319,6 +1428,7 @@
             try {
                 await withPending(() => api('PATCH', '/api/cards/' + cardId, { locked: !card.locked }));
                 card.locked = !card.locked;
+                if (fixCardId === cardId) fixCardId = null;
                 renderAll();
             } catch (e) { toast(e.message); }
         }
@@ -1326,10 +1436,11 @@
         async function removeCard(cardId) {
             const card = findCard(cardId); if (!card) return;
             const owing = card.statuses.filter(s => s > 0).length;
+            const fixes = card.statuses.filter(s => s === FIX).length;
             let msg;
             if (isTeacher()) {
                 msg = '確定要取下「' + card.name + '」嗎？';
-                if (owing) msg += '\n\n這張卡還有 ' + owing + ' 人沒交，取下後他們的缺交也會一起收起來（可以從 ♻️ 復原找回）';
+                if (owing) msg += '\n\n這張卡還有 ' + [owing - fixes ? (owing - fixes) + ' 人沒交' : '', fixes ? fixes + ' 人待訂正' : ''].filter(Boolean).join('、') + '，取下後會一起收起來（可以從 ♻️ 復原找回）';
                 else msg += '（之後可以從 ♻️ 復原找回來）';
             } else {
                 msg = '確定要取下你剛建立的「' + card.name + '」嗎？';
@@ -1434,10 +1545,11 @@
             const seats = document.getElementById('counterSeats');
             seats.replaceChildren();
             for (let s = 1; s <= board.studentCount; s++) {
-                const n = owedItems(s).length;
+                const items = owedItems(s), n = items.length;
+                const fix = items.filter(i => i.status === FIX).length, owe = n - fix;
                 const b = el('button', 'counter-seat' + (n ? '' : ' zero') + (s === counterSeat ? ' selected' : ''));
                 b.appendChild(el('span', '', pad(s)));
-                b.appendChild(el('small', '', n ? '缺 ' + n + ' 項' : '✓'));
+                b.appendChild(el('small', '', n ? [owe ? '缺 ' + owe : '', fix ? '訂 ' + fix : ''].filter(Boolean).join('・') : '✓'));
                 b.onclick = () => { counterSeat = s; renderCounter(); };
                 seats.appendChild(b);
             }
@@ -1453,23 +1565,29 @@
                 list.appendChild(el('div', 'counter-clean', '🎉 ' + pad(seat) + ' 號全部交清'));
                 return;
             }
-            list.appendChild(el('div', 'counter-title', pad(seat) + ' 號 缺交 ' + items.length + ' 項'));
+            list.appendChild(el('div', 'counter-title', pad(seat) + ' 號　缺交 ' + items.filter(i => i.status !== FIX).length + ' 項、待訂正 ' + items.filter(i => i.status === FIX).length + ' 項'));
             for (const it of items) {
                 const row = el('div', 'counter-item');
                 row.appendChild(el('span', 'counter-dot s' + it.status));
                 const name = el('div', 'counter-name', (it.kind === 'exam' ? '📝 ' : '📁 ') + it.card.name);
-                const lv = ['', '未交', '再催', '嚴重'][it.status];
+                const lv = ['', '未交', '再催', '嚴重', '待訂正'][it.status];
                 name.appendChild(el('span', 'trash-meta', lv + (it.mark ? '・' + it.mark.by + ' ' + fmtTime(it.mark.at) + ' 登記' : '')));
                 row.appendChild(name);
-                const b = el('button', 'btn-done', '✔ 交了');
+                if (it.status !== FIX) {
+                    const f = el('button', 'btn-tofix', '要訂正');
+                    f.title = '交了，但是要訂正';
+                    f.onclick = () => markFix(it.card.id, seat);
+                    row.appendChild(f);
+                }
+                const b = el('button', 'btn-done', it.status === FIX ? '✔ 訂正好了' : '✔ 交了');
                 b.onclick = () => { b.disabled = true; setSeat(it.card.id, seat, 0); };
                 row.appendChild(b);
                 list.appendChild(row);
             }
             if (items.length > 1) {
-                const all = el('button', 'btn-done counter-all', '✔ 全部交了（' + items.length + ' 項）');
+                const all = el('button', 'btn-done counter-all', '✔ 全部完成（' + items.length + ' 項）');
                 all.onclick = async () => {
-                    if (!confirm(pad(seat) + ' 號的 ' + items.length + ' 項全部交了？')) return;
+                    if (!confirm(pad(seat) + ' 號的 ' + items.length + ' 項全部完成（交了、訂正好了）？')) return;
                     all.disabled = true;
                     for (const it of items) {
                         if (findCard(it.card.id)) await setSeat(it.card.id, seat, 0);
@@ -1670,11 +1788,88 @@
         }
         function closeTrash() { document.getElementById('trashOverlay').classList.remove('show'); }
 
+        // ---------- 聯絡簿小紙條 ----------
+        const slipPick = new Set();
+        async function openSlips() {
+            if (!loggedIn()) return;
+            await loadBoard(false);      // 印之前先讀最新的
+            document.getElementById('slipOverlay').classList.add('show');
+            pickSlips('all');
+        }
+        function closeSlips() { document.getElementById('slipOverlay').classList.remove('show'); }
+        function pickSlips(which) {
+            slipPick.clear();
+            for (let s = 1; s <= board.studentCount; s++) {
+                const items = owedItems(s);
+                if (which === 'all' ? items.length : which === 'owe' ? items.some(i => i.status !== FIX) : which === 'fix' ? items.some(i => i.status === FIX) : false) slipPick.add(s);
+            }
+            renderSlipSeats();
+        }
+        function renderSlipSeats() {
+            // 全部完成的人不印（視窗開著時剛銷完帳的也拿掉）
+            for (const s of [...slipPick]) if (!owedItems(s).length) slipPick.delete(s);
+            const box = document.getElementById('slipSeats');
+            box.replaceChildren();
+            for (let s = 1; s <= board.studentCount; s++) {
+                const items = owedItems(s);
+                const fix = items.filter(i => i.status === FIX).length, owe = items.length - fix;
+                const b = el('button', 'counter-seat' + (items.length ? '' : ' zero') + (slipPick.has(s) ? ' selected' : ''));
+                b.append(el('span', '', pad(s)), el('small', '', items.length ? [owe ? '缺 ' + owe : '', fix ? '訂 ' + fix : ''].filter(Boolean).join('・') : '✓'));
+                b.disabled = !items.length;
+                b.onclick = () => { if (!slipPick.delete(s)) slipPick.add(s); renderSlipSeats(); };
+                box.appendChild(b);
+            }
+            const btn = document.getElementById('slipPrintBtn');
+            btn.disabled = !slipPick.size;
+            btn.textContent = '🖨️ 列印 ' + slipPick.size + ' 張';
+        }
+        function buildSlip(seat, today) {
+            const slip = el('div', 'slip');
+            const head = el('div', 'slip-head');
+            head.append(el('b', '', pad(seat) + ' 號'), el('span', '', today));
+            slip.appendChild(head);
+            const items = owedItems(seat);
+            const part = (title, list) => {
+                if (!list.length) return;
+                slip.appendChild(el('div', 'slip-sec', title));
+                for (const it of list) {
+                    const older = olderOwed(it.card, it.kind, seat);
+                    const row = el('div', 'slip-item', '□ ' + it.card.name);
+                    if (older) row.appendChild(el('span', 'slip-older', '（另缺之前的 ' + older + ' 份）'));
+                    slip.appendChild(row);
+                }
+            };
+            part('未交作業', items.filter(i => i.status !== FIX && i.kind === 'daily'));
+            part('未完成考試／補考', items.filter(i => i.status !== FIX && i.kind === 'exam'));
+            part('待訂正', items.filter(i => i.status === FIX));
+            const sign = el('div', 'slip-sign');
+            sign.append(el('span', '', '家長簽名：'), el('i'));
+            slip.appendChild(sign);
+            return slip;
+        }
+        function printSlips() {
+            const seats = [...slipPick].filter(s => owedItems(s).length).sort((a, b) => a - b);
+            if (!seats.length) return;
+            const today = new Intl.DateTimeFormat('zh-TW', { month: 'numeric', day: 'numeric', weekday: 'short' }).format(new Date());
+            const sheet = document.getElementById('slipSheet');
+            sheet.replaceChildren();
+            // 三張一排，整排不跨頁
+            for (let i = 0; i < seats.length; i += 3) {
+                const row = el('div', 'slip-row');
+                for (const s of seats.slice(i, i + 3)) row.appendChild(buildSlip(s, today));
+                sheet.appendChild(row);
+            }
+            document.body.classList.add('print-slips');
+            window.print();
+        }
+        window.addEventListener('afterprint', () => document.body.classList.remove('print-slips'));
+
         // ---------- 閉嘴牆、總表、查詢 ----------
         function debtsOf(seat) {
             return {
-                daily: board.daily.filter(c => (c.statuses[seat - 1] || 0) > 0).map(c => c.name),
-                exam: board.exam.filter(c => (c.statuses[seat - 1] || 0) > 0).map(c => c.name),
+                daily: board.daily.filter(c => isOwed(c.statuses[seat - 1] || 0)).map(c => c.name),
+                exam: board.exam.filter(c => isOwed(c.statuses[seat - 1] || 0)).map(c => c.name),
+                fix: [...board.daily, ...board.exam].filter(c => c.statuses[seat - 1] === FIX).map(c => c.name),
             };
         }
 
@@ -1683,7 +1878,7 @@
             for (let s = 1; s <= board.studentCount; s++) {
                 const d = debtsOf(s);
                 const box = el('div', 'wall-student-box');
-                if (!d.daily.length && !d.exam.length) {
+                if (!d.daily.length && !d.exam.length && !d.fix.length) {
                     box.classList.add('clean');
                     const ok = el('div', '', '✨ 全數通關！'); ok.style.cssText = 'color:#2a9d8f; font-size:0.85rem; font-weight:bold;';
                     box.append(el('div', 'wall-no is-clean', '😇 ' + pad(s) + '號'), ok);
@@ -1692,6 +1887,7 @@
                     box.appendChild(el('div', 'wall-no is-debt', '👤 ' + pad(s) + '號'));
                     for (const i of d.daily) box.appendChild(el('div', 'wall-debt-item', '📁 ' + i));
                     for (const i of d.exam) box.appendChild(el('div', 'wall-debt-item', '📝 ' + i));
+                    for (const i of d.fix) { const x = el('div', 'wall-debt-item', '🔵 待訂正 ' + i); x.style.color = '#8fb8ff'; box.appendChild(x); }
                 }
                 grid.appendChild(box);
             }
@@ -1704,10 +1900,11 @@
             let clean = 0;
             for (let s = 1; s <= board.studentCount; s++) {
                 const d = debtsOf(s);
-                if (!d.daily.length && !d.exam.length) { clean++; continue; }
+                if (!d.daily.length && !d.exam.length && !d.fix.length) { clean++; continue; }
                 str += '👤 ' + pad(s) + '號：\n';
                 if (d.daily.length) str += '  📁 作業 -> ' + d.daily.join('、') + '\n';
                 if (d.exam.length) str += '  📝 補考 -> ' + d.exam.join('、') + '\n';
+                if (d.fix.length) str += '  🔵 待訂正 -> ' + d.fix.join('、') + '\n';
                 str += '\n';
             }
             str += '-------------------------\n🎉 目前共有 ' + clean + ' 位優秀天使全數過關！';
@@ -1726,11 +1923,12 @@
             if (isTeacher()) { openCounter(valid ? seat : undefined); return; }
             if (!valid) { toast('請輸入 1～' + board.studentCount + ' 的座號'); return; }
             const d = debtsOf(seat);
-            if (!d.daily.length && !d.exam.length) {
+            if (!d.daily.length && !d.exam.length && !d.fix.length) {
                 alert('🎉 恭喜！【 ' + seat + ' 號】目前全部過關！');
             } else {
                 alert('📋 【 ' + seat + ' 號】未完成報告：\n\n【日常】\n' + (d.daily.map(i => '📌 ' + i).join('\n') || '無') +
-                      '\n\n【考試】\n' + (d.exam.map(i => '📝 ' + i).join('\n') || '無'));
+                      '\n\n【考試】\n' + (d.exam.map(i => '📝 ' + i).join('\n') || '無') +
+                      '\n\n【待訂正】\n' + (d.fix.map(i => '🔵 ' + i).join('\n') || '無'));
             }
         }
 
